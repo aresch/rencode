@@ -407,6 +407,28 @@ class TestRencode(unittest.TestCase):
         s = b";\x2f\x7f"
         self.assertRaises(ValueError, rencode.loads, s)
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'ru_maxrss is in KiB on Linux')
+    def test_dumps_does_not_leak_buffer_when_encoding_fails(self):
+        import resource
+
+        payload = [b'x' * 4096, object()]
+
+        def rss_kb():
+            return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+        for _ in range(100):
+            self.assertRaises(TypeError, rencode.dumps, payload)
+        before = rss_kb()
+        for _ in range(5000):
+            self.assertRaises(TypeError, rencode.dumps, payload)
+        grown_kb = rss_kb() - before
+        # 5000 leaked 4 KiB buffers would grow the peak RSS by about 20 MB.
+        self.assertLess(grown_kb, 5 * 1024)
+
+    def test_dumps_still_raises_for_unsupported_types(self):
+        self.assertRaises(TypeError, rencode.dumps, object())
+        self.assertRaises(ValueError, rencode.dumps, [1, 1.5], float_bits=16)
+
 
 if __name__ == "__main__":
     unittest.main()

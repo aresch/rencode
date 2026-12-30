@@ -316,9 +316,11 @@ def dumps(data, float_bits=DEFAULT_FLOAT_BITS):
     _float_bits = float_bits
     cdef char *buf = NULL
     cdef unsigned int pos = 0
-    encode(&buf, &pos, data)
-    ret = buf[:pos]
-    free(buf)
+    try:
+        encode(&buf, &pos, data)
+        ret = buf[:pos]
+    finally:
+        free(buf)
     return ret
 
 cdef decode_char(char *data, unsigned int *pos):
